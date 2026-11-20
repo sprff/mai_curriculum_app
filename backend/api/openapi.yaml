@@ -557,10 +557,43 @@ paths:
                 default:
                     $ref: "#/components/responses/UnexpectedError"
 
+    /schedule:
+        get:
+            operationId: GetSchedule
+            security: []
+            parameters:
+                - name: week_start
+                  in: query
+                  required: true
+                  description: Monday of the requested week.
+                  schema:
+                      type: string
+                      format: date
+                  example: "2026-11-16"
+                - name: group_id
+                  in: query
+                  schema:
+                      $ref: "#/components/schemas/EntityId"
+                - name: teacher_id
+                  in: query
+                  schema:
+                      $ref: "#/components/schemas/EntityId"
+            responses:
+                "200":
+                    description: Schedule for the requested week, ordered by date and lesson number.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/WeeklySchedule"
+                "400": *bad-request
+                "500":
+                    $ref: "#/components/responses/ScheduleInternalError"
+                default:
+                    $ref: "#/components/responses/UnexpectedError"
+
     /jobs:
         post:
             operationId: CreateGenerationJob
-            summary: Start schedule generation from a database snapshot.
             security: []
             responses:
                 "202":
@@ -594,7 +627,6 @@ paths:
                   minLength: 1
         get:
             operationId: GetGenerationJob
-            summary: Get the current job state from core.
             security: []
             responses:
                 "200":
@@ -609,6 +641,8 @@ paths:
                     description: Core job not found.
                 "422":
                     $ref: "#/components/responses/CorePathValidationError"
+                "500":
+                    $ref: "#/components/responses/ScheduleInternalError"
                 "502":
                     $ref: "#/components/responses/CoreUnavailable"
                 "504":
@@ -626,7 +660,6 @@ paths:
                   minLength: 1
         post:
             operationId: CancelGenerationJob
-            summary: Request job cancellation in core.
             security: []
             responses:
                 "200":
@@ -855,6 +888,48 @@ components:
                     minLength: 1
                     writeOnly: true
 
+        WeeklySchedule:
+            type: object
+            required: [week_start, lessons]
+            properties:
+                week_start:
+                    type: string
+                    format: date
+                lessons:
+                    type: array
+                    items:
+                        $ref: "#/components/schemas/ScheduleLesson"
+
+        ScheduleLesson:
+            type: object
+            required: [id, date, lesson_number, group_id, group_name, teacher_id, teacher_name, classroom_id, room_number, subject_id, subject_name]
+            properties:
+                id:
+                    $ref: "#/components/schemas/EntityId"
+                date:
+                    type: string
+                    format: date
+                lesson_number:
+                    type: integer
+                    minimum: 1
+                    maximum: 7
+                group_id:
+                    $ref: "#/components/schemas/EntityId"
+                group_name:
+                    type: string
+                teacher_id:
+                    $ref: "#/components/schemas/EntityId"
+                teacher_name:
+                    type: string
+                classroom_id:
+                    $ref: "#/components/schemas/EntityId"
+                room_number:
+                    type: string
+                subject_id:
+                    $ref: "#/components/schemas/EntityId"
+                subject_name:
+                    type: string
+
         JobCreated:
             description: "Ответ на запуск генерации: номер созданной задачи."
             properties:
@@ -1035,6 +1110,13 @@ components:
 
         GeneratorBadRequest:
             description: Invalid job ID.
+            content:
+                application/json:
+                    schema:
+                        $ref: "#/components/schemas/Error"
+
+        ScheduleInternalError:
+            description: Failed to save or load the schedule.
             content:
                 application/json:
                     schema:

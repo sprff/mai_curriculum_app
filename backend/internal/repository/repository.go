@@ -13,10 +13,21 @@ type GenerationPostgres struct {
 
 type Generation interface {
 	GetGenerationRequest(context.Context) (model.GenerationRequest, error)
+	SaveGenerationResult(context.Context, model.GenerationJob) error
 }
 
-type Repository struct{ Generation }
+type Schedule interface {
+	GetSchedule(context.Context, model.ScheduleFilter, model.Semester) (model.Schedule, error)
+}
+
+type Repository struct {
+	Generation
+	Schedule
+}
 
 func NewRepository(db *sql.DB) *Repository {
-	return &Repository{Generation: &GenerationPostgres{db: db}}
+	return &Repository{
+		Generation: &GenerationPostgres{db: db},
+		Schedule:   &SchedulePostgres{db: db},
+	}
 }
