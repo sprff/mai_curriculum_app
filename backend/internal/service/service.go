@@ -19,11 +19,17 @@ type Schedule interface {
 type Service struct {
 	Generation
 	Schedule
+	Classroom
+	Subject
+	Group
 }
 
 func NewService(repo *repository.Repository) *Service {
 	return &Service{
 		Generation: NewGenerationService(repo),
 		Schedule:   NewScheduleService(repo),
+		Classroom:  NewClassroomService(repo.Classroom),
+		Subject:    NewSubjectService(repo.Subject),
+		Group:      NewGroupService(repo.Group),
 	}
 }

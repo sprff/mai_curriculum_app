@@ -23,11 +23,17 @@ type Schedule interface {
 type Repository struct {
 	Generation
 	Schedule
+	Classroom
+	Subject
+	Group
 }
 
 func NewRepository(db *sql.DB) *Repository {
 	return &Repository{
 		Generation: &GenerationPostgres{db: db},
 		Schedule:   &SchedulePostgres{db: db},
+		Classroom:  &ClassroomPostgres{db: db},
+		Subject:    &SubjectPostgres{db: db},
+		Group:      &GroupPostgres{db: db},
 	}
 }
