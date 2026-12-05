@@ -2,6 +2,8 @@ package model
 
 import "time"
 
+const GenerationJobDone = "done"
+
 type GenerationRequest struct {
 	Classrooms      []GeneratorClassroom      `json:"classrooms"`
 	Subjects        []GeneratorSubject        `json:"subjects"`

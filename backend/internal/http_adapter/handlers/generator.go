@@ -12,6 +12,8 @@ import (
 	"strings"
 
 	api "backend/internal/http_adapter/router/generated"
+	"backend/internal/model"
+	"backend/internal/service"
 )
 
 func (h *Handler) CreateGenerationJob(ctx context.Context) (api.CreateGenerationJobRes, error) {
@@ -65,6 +67,16 @@ func (h *Handler) GetGenerationJob(ctx context.Context, params api.GetGeneration
 		var result api.JobState
 		if err := json.Unmarshal(data, &result); err != nil {
 			return &api.GetGenerationJobBadGateway{Code: "502", Message: "invalid job response from core"}, nil
+		}
+		var job model.GenerationJob
+		if err := json.Unmarshal(data, &job); err != nil || job.ID != id || job.Status == "" {
+			return &api.GetGenerationJobBadGateway{Code: "502", Message: "invalid job response from core"}, nil
+		}
+		if err := h.services.SaveGenerationResult(ctx, job); err != nil {
+			if errors.Is(err, service.ErrInvalidGenerationResult) {
+				return &api.GetGenerationJobBadGateway{Code: "502", Message: "invalid schedule response from core"}, nil
+			}
+			return &api.GetGenerationJobInternalServerError{Code: "500", Message: "error saving schedule"}, nil
 		}
 		return &result, nil
 	case http.StatusNotFound:

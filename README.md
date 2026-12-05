@@ -24,4 +24,3 @@ make start
 
 Настройки сервера, PostgreSQL и core задаются в `backend/configs/config.yaml`.
 Пароль PostgreSQL читается из переменной окружения `PG_PASSWORD`.
-Локальный `configs/config.yml` больше не используется.

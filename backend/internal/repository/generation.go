@@ -3,10 +3,51 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 
 	"backend/internal/model"
 )
+
+func (r *GenerationPostgres) SaveGenerationResult(ctx context.Context, job model.GenerationJob) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("error beginning schedule transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	var versionID int
+	err = tx.QueryRowContext(ctx, `
+		INSERT INTO public.lessons_versions (name, creation_time, status, generation_job_id)
+        VALUES ($1, $2, 'draft', $3)
+        ON CONFLICT (generation_job_id) DO NOTHING
+		RETURNING id
+	`, "Generation "+job.ID, job.CreatedAt, job.ID).Scan(&versionID)
+	if errors.Is(err, sql.ErrNoRows) {
+		// The unique job ID also serializes simultaneous status requests.
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("error saving schedule version: %w", err)
+	}
+
+	for _, lesson := range job.Result {
+		_, err := tx.ExecContext(ctx, `
+			INSERT INTO public.weekly_lessons
+			    (version_id, day, lesson_number, group_id, teacher_id, classroom_id, subject_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7)
+		`, versionID, lesson.Day, lesson.LessonNumber, lesson.GroupID,
+			lesson.TeacherID, lesson.ClassroomID, lesson.SubjectID)
+		if err != nil {
+			return fmt.Errorf("error saving schedule lesson: %w", err)
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("error committing schedule transaction: %w", err)
+	}
+	return nil
+}
 
 func (r *GenerationPostgres) GetGenerationRequest(ctx context.Context) (model.GenerationRequest, error) {
 	tx, err := r.db.BeginTx(ctx, &sql.TxOptions{
